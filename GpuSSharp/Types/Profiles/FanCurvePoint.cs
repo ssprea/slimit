@@ -1,4 +1,4 @@
-namespace SLimit.Daemon.Types;
+namespace GpuSSharp.Types.Profiles;
 
 public class FanCurvePoint(uint temperature, uint fanSpeed)
 {

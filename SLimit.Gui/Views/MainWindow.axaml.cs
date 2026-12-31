@@ -126,14 +126,14 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
         interaction.SetOutput(result);
     }
     
-    private async Task DoShowNewProfileDialogAsync(IInteractionContext<NewOcProfileWindowViewModel, OcProfile?> interaction)
+    private async Task DoShowNewProfileDialogAsync(IInteractionContext<NewOcProfileWindowViewModel, OcProfileViewModel?> interaction)
     {
         var dialog = new NewOcProfileWindow
         {
             DataContext = interaction.Input
         };
 
-        var result = await dialog.ShowDialog<OcProfile?>(this);
+        var result = await dialog.ShowDialog<OcProfileViewModel?>(this);
         interaction.SetOutput(result);
     }
     

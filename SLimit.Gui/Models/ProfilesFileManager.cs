@@ -1,42 +1,45 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
 using Newtonsoft.Json;
 using System.Threading.Tasks;
 using GpuSSharp.Types;
+using GpuSSharp.Types.Profiles;
 using Newtonsoft.Json.Linq;
 using Serilog;
 using SLimit.Gui.JsonConverters;
+using SLimit.Gui.ViewModels;
 
 namespace SLimit.Gui.Models;
 
-public class ProfilesFileManager
+public static class ProfilesFileManager
 {
-    public ObservableCollection<OcProfile> LoadedProfiles { get; set; } = [];
-    private readonly string _path;
+    private static List<OcProfile>? _loadedProfiles;
 
-    public ProfilesFileManager(string path)
-    {
-        _path = path;
-        LoadProfiles();
-    }
+    // public ProfilesFileManager(string path)
+    // {
+    //     _path = path;
+    //     LoadProfiles();
+    // }
 
-    void LoadProfiles()
+    public static List<OcProfile>? LoadProfiles(string path)
     {
-        if (!File.Exists(_path))
+        if (!File.Exists(path))
         {
-            Log.Information("Profiles file not found at: {profileFilePath}, it will be created when you save a new profile.",_path);
-            return;
+            Log.Information("Profiles file not found at: {profileFilePath}, it will be created when you save a new profile.",path);
+            return null;
         }
+
 
         try
         {
-            var deserialized = JsonConvert.DeserializeObject<ObservableCollection<OcProfile>>(File.ReadAllText(_path),new JsonSerializerSettings(){Converters = { new GpuClockTuneConverter()}});
+            var deserialized = JsonConvert.DeserializeObject<List<OcProfile>>(File.ReadAllText(path),new JsonSerializerSettings(){Converters = { new GpuClockTuneConverter()}});
             if (deserialized == null)
             {
-                Log.Warning("Error loading file {profileFilePath}" , _path);
-                return;
+                Log.Warning("Error loading file {profileFilePath}" , path);
+                return null;
             }
             
             //disabled because this can only be null if the users opens the new version with an old settings file.
@@ -48,14 +51,14 @@ public class ProfilesFileManager
                 Log.Warning("Old Profiles file version detected, starting migration.");
                 
 
-                var backupPath = Path.GetDirectoryName(_path) + "/profiles.old";
+                var backupPath = Path.GetDirectoryName(path) + "/profiles.old";
                 
-                File.Copy(_path, backupPath);
+                File.Copy(path, backupPath);
                 Log.Information("Created profiles file backup at {backupPath}", backupPath);
                 
-                LoadedProfiles = new();
+                _loadedProfiles = new();
                 
-                JArray profiles = JArray.Parse(File.ReadAllText(_path));
+                JArray profiles = JArray.Parse(File.ReadAllText(path));
                 foreach (JToken profile in profiles)
                 {
                     var name =  (string?)profile["Name"];
@@ -71,30 +74,32 @@ public class ProfilesFileManager
                     if (name is null || coreOffset is null || memOffset is null || powerLimit is null || fanCurve is null)
                     {
                         Log.Warning("Migration failed! Profiles file is corrupt. Ignoring.");
-                        return;
+                        return null;
                     }
                         
-                    LoadedProfiles.Add(new OcProfile(name,new GpuClockTune.Offset((int)coreOffset,GpuPState.GpuPstate0),
+                    _loadedProfiles.Add(new OcProfile(name,new GpuClockTune.Offset((int)coreOffset,GpuPState.GpuPstate0),
                                                     new GpuClockTune.Offset((int)memOffset,GpuPState.GpuPstate0),(uint)powerLimit,voltOffCore ?? 0, voltOffMem ?? 0,fanCurve));
 
                 }
-                UpdateProfilesFile();
+                UpdateProfilesFile(_loadedProfiles,path);
                 Log.Information("Profiles file successfully migrated.");
-                return;
+                return _loadedProfiles;
             }
             
-            LoadedProfiles = deserialized;
-            Log.Information("Successfully loaded {profileFilePath}",_path);
+            _loadedProfiles = deserialized;
+            Log.Information("Successfully loaded {profileFilePath}",path);
         }
         catch (ArgumentNullException ex)
         {
-            Log.Warning("Error loading file {profileFilePath} :\n {exceptionMsg}",_path, ex);
+            Log.Warning("Error loading file {profileFilePath} :\n {exceptionMsg}",path, ex);
         }
         catch (JsonException ex)
         {
             Log.Warning("Invalid {profileFilePath} file:\n" , ex);
             
         }
+
+        return _loadedProfiles;
     }
     
     // private void CheckAndConvertLegacyOcProfilesJson()
@@ -153,13 +158,15 @@ public class ProfilesFileManager
     //     }
     // }
     
-    public async Task UpdateProfilesFileAsync()
+    public static async Task UpdateProfilesFileAsync(IEnumerable<OcProfile> profiles, string path)
     {
-        await File.WriteAllTextAsync(_path, JsonConvert.SerializeObject(LoadedProfiles, Formatting.Indented));
+        await File.WriteAllTextAsync(path, JsonConvert.SerializeObject(profiles, Formatting.Indented));
     }
+
     
-    private void UpdateProfilesFile()
+    
+    private static void UpdateProfilesFile(IEnumerable<OcProfile> profiles, string path)
     {
-        File.WriteAllText(_path, JsonConvert.SerializeObject(LoadedProfiles, Formatting.Indented));
+        File.WriteAllText(path, JsonConvert.SerializeObject(profiles, Formatting.Indented));
     }
 }

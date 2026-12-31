@@ -5,10 +5,10 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GpuSSharp.Types;
+using GpuSSharp.Types.Profiles;
 using MsBox.Avalonia;
 using MsBox.Avalonia.Enums;
 using ReactiveUI;
-using SLimit.Gui.Models;
 
 namespace SLimit.Gui.ViewModels;
 

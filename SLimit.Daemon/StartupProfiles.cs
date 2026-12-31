@@ -1,8 +1,9 @@
 using GpuSSharp.Types;
+using GpuSSharp.Types.Profiles;
 using Newtonsoft.Json;
 using Serilog;
-using SLimit.Daemon.Types;
 using SLimit.Daemon.Types.Converters;
+
 
 namespace SLimit.Daemon;
 
@@ -113,7 +114,7 @@ public static class StartupProfiles
                 continue;
             }
             
-            var curve = JsonConvert.DeserializeObject<GpuSSharp.Libs.Nvml.FanCurve>(File.ReadAllText(Path.Combine(gpuFolder, "curve.json")));
+            var curve = JsonConvert.DeserializeObject<FanCurve>(File.ReadAllText(Path.Combine(gpuFolder, "curve.json")));
 
             if (curve is null)
             {

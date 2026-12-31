@@ -1,12 +1,12 @@
 using GpuSSharp.Libs.AmdSmi;
 using GpuSSharp.Types;
+using GpuSSharp.Types.Profiles;
 using Grpc.Core;
 using Newtonsoft.Json;
 using Serilog;
 using SLimit.Contracts;
-using SLimit.Daemon.Types;
 using SLimit.Daemon.Types.Converters;
-using FanCurve = GpuSSharp.Libs.Nvml.FanCurve;
+
 
 namespace SLimit.Daemon;
 

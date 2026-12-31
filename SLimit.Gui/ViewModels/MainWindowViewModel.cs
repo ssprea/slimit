@@ -15,6 +15,7 @@ using CommunityToolkit.Mvvm.Input;
 using DynamicData;
 using GpuSSharp.Libs.AmdSmi;
 using GpuSSharp.Types;
+using GpuSSharp.Types.Profiles;
 using LiveChartsCore;
 using LiveChartsCore.Defaults;
 using LiveChartsCore.SkiaSharpView;
@@ -29,9 +30,8 @@ using Serilog;
 using SkiaSharp;
 using SLimit.Contracts;
 using SLimit.Gui.Lang;
-using SLimit.Gui.Models;
 using SLimit.Gui.Utils;
-
+using SLimit.Gui.Models;
 
 
 namespace SLimit.Gui.ViewModels;
@@ -42,7 +42,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     private const int gpuSelectorCompactModeBreakpointPx = 730;
     
     #region Interaction Definitions
-    public Interaction<NewOcProfileWindowViewModel, OcProfile?> ShowOcProfileDialog { get; }
+    public Interaction<NewOcProfileWindowViewModel, OcProfileViewModel?> ShowOcProfileDialog { get; }
     public Interaction<FanCurveEditorWindowViewModel, FanCurveViewModel?> ShowFanCurveEditorDialog { get; }
     public Interaction<SudoPasswordRequestWindowViewModel, SudoPassword?> ShowSudoPasswordRequestDialog { get; }
     public Interaction<SettingsMainWindowViewModel, object?> ShowSettingsDialog { get; }
@@ -62,11 +62,11 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     #region Observable Properties
     [ObservableProperty] private GpuViewModel? _selectedGpu;
     // [ObservableProperty] private NvmlGpuFan? _selectedGpuFan;
-    [ObservableProperty] private OcProfile? _selectedOcProfile;
-    [ObservableProperty] private OcProfile? _selectedAutoApplyOcProfile;
+    [ObservableProperty] private OcProfileViewModel? _selectedOcProfile;
+    [ObservableProperty] private OcProfileViewModel? _selectedAutoApplyOcProfile;
     [ObservableProperty] private FanCurveViewModel? _selectedFanCurve;
     [ObservableProperty] private bool _isAutoApplyProfileChecked ;
-    [ObservableProperty] private OcProfile? _selectedStartupProfile;
+    [ObservableProperty] private OcProfileViewModel? _selectedStartupProfile;
     [ObservableProperty] private bool _isStartupProfileChecked ;
     [ObservableProperty] private string _currentNvidiaDriverVersion = "Unknown";
     [ObservableProperty] private bool _isFanCurveIncludedInProfileChecked = true;
@@ -219,11 +219,12 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
             File.Delete(f);
         
         LoadFanCurvesFromFile();
+        LoadOcProfilesFromFile();
         
         
             
         
-        ShowOcProfileDialog = new Interaction<NewOcProfileWindowViewModel, OcProfile?>();
+        ShowOcProfileDialog = new Interaction<NewOcProfileWindowViewModel, OcProfileViewModel?>();
         OpenNewProfileWindowCommand = ReactiveCommand.CreateFromTask(async () =>
         {
             if (SelectedGpu is null) return;
@@ -235,7 +236,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
             if (result !=null)
                 OcProfilesList.Add(result);
 
-            await _profilesFileManager.UpdateProfilesFileAsync();
+            await ProfilesFileManager.UpdateProfilesFileAsync(OcProfilesList.Select(x => x.Profile),Program.DefaultDataPath + "/profiles.json");
         });
         
         
@@ -355,7 +356,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
             if (oldValue is null)
             {
                 if (!IsStartupProfileChecked)
-                    LoadOcProfileToTuner(new OcProfile("",GetDefaultTune(newValue.Capabilities.CoreClockTuningMode,newValue.ClockCoreMinMhz,newValue.ClockCoreMaxMhz) ,GetDefaultTune(newValue.Capabilities.MemoryClockTuningMode,newValue.ClockMemMinMhz,newValue.ClockMemMaxMhz),SelectedGpu?.LatestGpuMetrics?.PowerLimitCurrentMilliW ?? 100000,0,0, (FanCurve?)null));
+                    LoadOcProfileToTuner(new OcProfileViewModel("",GetDefaultTune(newValue.Capabilities.CoreClockTuningMode,newValue.ClockCoreMinMhz,newValue.ClockCoreMaxMhz) ,GetDefaultTune(newValue.Capabilities.MemoryClockTuningMode,newValue.ClockMemMinMhz,newValue.ClockMemMaxMhz),SelectedGpu?.LatestGpuMetrics?.PowerLimitCurrentMilliW ?? 100000,0,0, (FanCurve?)null));
                 ;
                 
             }
@@ -432,7 +433,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         }
         
         
-        LoadOcProfileToTuner(new OcProfile("",GetDefaultTune(SelectedGpu.Capabilities.CoreClockTuningMode,SelectedGpu.LatestGpuMetrics?.AppliedCoreMinClockMhz ?? 0,SelectedGpu.LatestGpuMetrics?.AppliedCoreOverclockMhz ?? 0) ,GetDefaultTune(SelectedGpu.Capabilities.MemoryClockTuningMode,SelectedGpu.LatestGpuMetrics?.AppliedMemoryMinClockMhz ?? 0,SelectedGpu.LatestGpuMetrics?.AppliedMemoryOverclockMhz ?? 0),SelectedGpu?.GpuPowerLimitDefaultMilliW ?? 100000,0,0, (FanCurve?)null));
+        LoadOcProfileToTuner(new OcProfileViewModel("",GetDefaultTune(SelectedGpu.Capabilities.CoreClockTuningMode,SelectedGpu.LatestGpuMetrics?.AppliedCoreMinClockMhz ?? 0,SelectedGpu.LatestGpuMetrics?.AppliedCoreOverclockMhz ?? 0) ,GetDefaultTune(SelectedGpu.Capabilities.MemoryClockTuningMode,SelectedGpu.LatestGpuMetrics?.AppliedMemoryMinClockMhz ?? 0,SelectedGpu.LatestGpuMetrics?.AppliedMemoryOverclockMhz ?? 0),SelectedGpu?.GpuPowerLimitDefaultMilliW ?? 100000,0,0, (FanCurve?)null));
 
     }
     
@@ -452,7 +453,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         if (boxResult == ButtonResult.Yes)
         {
             FanCurvesList.Remove(SelectedFanCurve);
-            if (FanCurvesList.Any())
+            if (FanCurvesList.Count > 0)
                 SelectedFanCurve = FanCurvesList.First();
             await FanCurvesFileManager.SaveFanCurvesAsync(Program.DefaultDataPath+"/fan_curves.json", FanCurvesList.Select(x => x.BaseFanCurve));
             
@@ -461,7 +462,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         
     }
 
-    public async Task SaveProfileAndUpdateFileAsync(OcProfile? profile)
+    public async Task SaveProfileAndUpdateFileAsync(OcProfileViewModel? profile)
     {
         if (profile != null)
         {
@@ -476,7 +477,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         }
             
         
-        await _profilesFileManager.UpdateProfilesFileAsync();
+        await ProfilesFileManager.UpdateProfilesFileAsync(OcProfilesList.Select(x => x.Profile),Program.DefaultDataPath + "/profiles.json");
     }
 
     
@@ -489,7 +490,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        var newProfile = new OcProfile(TunerCurrentProfileName, TunerCoreValueToClockTune(),
+        var newProfile = new OcProfileViewModel(TunerCurrentProfileName, TunerCoreValueToClockTune(),
             TunerMemoryValueToClockTune(), TunerCurrentPowerLimitMw, TunerCurrentVoltageOffsetMv, 0,
             SelectedFanCurve?.BaseFanCurve);
         
@@ -505,13 +506,13 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     
     
     
-    private void LoadOcProfileToTuner(OcProfile? ocProfile)
+    private void LoadOcProfileToTuner(OcProfileViewModel? ocProfile)
     {
         
         if (ocProfile is null)
             return;
 
-        if (ocProfile.Clone() is not OcProfile tunerCurrentEditingProfile)
+        if (ocProfile.Clone() is not OcProfileViewModel tunerCurrentEditingProfile)
             return;
         
         
@@ -552,7 +553,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     //     Console.WriteLine(off?.ToString() ?? "null");
     // }
 
-    private static bool IsOcProfileCompatibleWithGpu(OcProfile profile, GpuViewModel gpu)
+    private static bool IsOcProfileCompatibleWithGpu(OcProfileViewModel profile, GpuViewModel gpu)
     {
         
         
@@ -794,7 +795,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     
     
     [RelayCommand]
-    public async Task SaveStartupProfile(OcProfile? profile)
+    public async Task SaveStartupProfile(OcProfileViewModel? profile)
     {
         
         if (IsAutoApplyProfileChecked)
@@ -903,9 +904,9 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     }
     
     //private readonly FanCurvesFileManager _fanCurvesFileManager = new("fan_curves.json");
-    private readonly ProfilesFileManager _profilesFileManager=new(Program.DefaultDataPath+"/profiles.json");
+    
 
-    public ObservableCollection<OcProfile> OcProfilesList => _profilesFileManager.LoadedProfiles;
+    public static ObservableCollection<OcProfileViewModel> OcProfilesList  { get; private set; }= new();
 
 
     public static ObservableCollection<FanCurveViewModel> FanCurvesList { get; private set; } = new();
@@ -916,6 +917,19 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         foreach (var fanCurve in FanCurvesFileManager.GetFanCurves(Program.DefaultDataPath+"/fan_curves.json"))
         {
             FanCurvesList.Add(new FanCurveViewModel(fanCurve));
+        }
+    }
+    
+    private static void LoadOcProfilesFromFile()
+    {
+        var loadedProfiles = ProfilesFileManager.LoadProfiles(Program.DefaultDataPath + "/profiles.json");
+
+        if (loadedProfiles is null)
+            return;
+        
+        foreach (var profile in loadedProfiles)
+        {
+            OcProfilesList.Add(new OcProfileViewModel(profile));
         }
     }
 
@@ -949,7 +963,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         if (boxResult == ButtonResult.Yes)
         {
             OcProfilesList.Remove(SelectedOcProfile);
-            await _profilesFileManager.UpdateProfilesFileAsync();
+            await ProfilesFileManager.UpdateProfilesFileAsync(OcProfilesList.Select(x => x.Profile),Program.DefaultDataPath + "/profiles.json");
         }
         
     }
@@ -964,7 +978,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     public async Task ApplyTempTunerSettings()
     {
         
-        await OcProfileParameterApplyCommand(new OcProfile(TunerCurrentProfileName, TunerCoreValueToClockTune(),
+        await OcProfileParameterApplyCommand(new OcProfileViewModel(TunerCurrentProfileName, TunerCoreValueToClockTune(),
             TunerMemoryValueToClockTune(), TunerCurrentPowerLimitMw,TunerCurrentVoltageOffsetMv,0, IsFanCurveIncludedInProfileChecked ? SelectedFanCurve?.BaseFanCurve : null));
     }
 
@@ -1013,59 +1027,13 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         return memTune;
     }
     
-    private async Task OcProfileParameterApplyCommand(OcProfile? ocProfile)
+    private async Task OcProfileParameterApplyCommand(OcProfileViewModel? ocProfile)
     {
         if (SelectedGpu is null)
         {
             Log.Warning("No gpu selected!");
             return;
         }
-
-        //check sudo password
-        // if (!await RequestSudoPasswordDialogIfNeededAsync())
-        //     return;
-        
-        // KillFanCurveProcessCommand();
-
-        // if (Utils.Systemd.IsSystemdServiceRunning(_profilesServiceName))
-        // {
-        //     var box = MessageBoxManager.GetMessageBoxCustom(
-        //         new MessageBoxCustomParams()
-        //         {
-        //             ButtonDefinitions = new List<ButtonDefinition>
-        //             {
-        //                 new ButtonDefinition { Name = "Cancel", IsDefault = true },
-        //                 new ButtonDefinition { Name = "Apply and keep old fan profile" },
-        //                 new ButtonDefinition { Name = "Stop service",  },
-        //             },
-        //             
-        //             ContentTitle = $"{_profilesServiceName} detected!",
-        //             ContentMessage = $"{_profilesServiceName} {Resources.MsgBoxBodyServiceConflict} 'sudo systemctl enable {_profilesServiceName}'",
-        //             Topmost = true,
-        //             CanResize = false,
-        //             Icon = Icon.Warning,
-        //             ShowInCenter = true,
-        //             WindowDecorations = WindowDecorations.BorderOnly
-        //         }
-        //     );
-        //
-        //     var result = await box.ShowAsync();
-        //
-        //     switch (result)
-        //     {
-        //         case "Stop service":
-        //             Utils.Systemd.StopSystemdService(_profilesServiceName);
-        //             IsStartupProfileChecked = false;
-        //             break;
-        //         
-        //         case "Apply and keep old fan profile":
-        //             break;
-        //         
-        //         default:
-        //             return;
-        //
-        //     }
-        // }
         
         ocProfile?.Apply(SelectedGpu);
         _autoApplyProfileLoaded = true;
@@ -1123,7 +1091,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         
         
         
-        if (SelectedGpu is null && AvailableGpus.Any())
+        if (SelectedGpu is null && AvailableGpus.Count > 0)
             SelectedGpu = AvailableGpus.First();
         
         await CheckAndApplyAutoApplyProfile();

@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using GpuSSharp.Libs.AmdSmi;
 using GpuSSharp.Libs.Nvml;
 using GpuSSharp.Types;
+using GpuSSharp.Types.Profiles;
 using Serilog;
 
 namespace SLimit.Daemon;

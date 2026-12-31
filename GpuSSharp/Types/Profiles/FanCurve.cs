@@ -1,12 +1,13 @@
-using System.Collections.ObjectModel;
 using Newtonsoft.Json;
 
-namespace GpuSSharp.Libs.Nvml;
+namespace GpuSSharp.Types.Profiles;
 
 public class FanCurve
 {
-    public string Name { get; set; } = "New Curve";
-    public ObservableCollection<FanCurvePoint> CurvePoints { get; set; }
+    private const int MaxPoints = 5;
+    
+public string Name { get; set; } = "New Curve";
+    public List<FanCurvePoint> CurvePoints { get; set; }
     
     [JsonIgnore]
     public uint[] GpuTempToFanSpeedMap { get; private set; } = new uint[101];
@@ -42,6 +43,43 @@ public class FanCurve
             }
         }
      
+    }
+    
+    public void SanitizePoints()
+    {
+         for (int i = 0; i < CurvePoints.Count; i++)
+         {
+             if (CurvePoints[i].FanSpeed > 100)
+                 CurvePoints[i].FanSpeed = 100;
+         }
+
+         var ordered = CurvePoints.OrderBy(x => x.Temperature).DistinctBy(x => x.Temperature).ToList();
+         CurvePoints.Clear();
+         CurvePoints.AddRange(ordered);
+    }
+    
+    public FanCurve CloneInstance()
+    {
+         return new FanCurve(Name, CurvePoints.ToArray()); 
+    }
+    
+    /// <summary>
+    /// Map GPU temperature (°C) to fan speed based on the available points
+    /// </summary>
+    /// <param name="temp1">temperature of curvepoint1</param>
+    /// <param name="temp2">temperature of curvepoint2</param>
+    /// <param name="perc1">fan speed of curvepoint1</param>
+    /// <param name="perc2">fan speed of curvepoint2</param>
+    /// <param name="intemp">the temperature to convert into fan speed</param>
+    /// <returns>fan speed % at the given intemp</returns>
+    private uint MapGpuTempToFanPercent(uint temp1, uint temp2, uint perc1, uint perc2, uint intemp)
+    {
+        return perc1 + (intemp-temp1)*(perc2-perc1)/(temp2-temp1);
+    }
+    
+    public string ToJson()
+    {
+        return JsonConvert.SerializeObject(this);
     }
     
     public static FanCurve DefaultFanCurve()
@@ -95,22 +133,5 @@ public class FanCurve
         );
     }
     
-    /// <summary>
-    /// Map GPU temperature (°C) to fan speed based on the available points
-    /// </summary>
-    /// <param name="temp1">temperature of curvepoint1</param>
-    /// <param name="temp2">temperature of curvepoint2</param>
-    /// <param name="perc1">fan speed of curvepoint1</param>
-    /// <param name="perc2">fan speed of curvepoint2</param>
-    /// <param name="intemp">the temperature to convert into fan speed</param>
-    /// <returns>fan speed % at the given intemp</returns>
-    private uint MapGpuTempToFanPercent(uint temp1, uint temp2, uint perc1, uint perc2, uint intemp)
-    {
-        return perc1 + (intemp-temp1)*(perc2-perc1)/(temp2-temp1);
-    }
-    
-    public string ToJson()
-    {
-        return JsonConvert.SerializeObject(this);
-    }
+
 }

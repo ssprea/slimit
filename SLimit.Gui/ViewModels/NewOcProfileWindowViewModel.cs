@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Reactive;
 using CommunityToolkit.Mvvm.ComponentModel;
 using GpuSSharp.Types;
+using GpuSSharp.Types.Profiles;
 using ReactiveUI;
 using SLimit.Gui.Models;
 
@@ -53,11 +54,11 @@ public partial class NewOcProfileWindowViewModel : ViewModelBase
                 break;
         }
         
-        CreateProfileCommand = ReactiveCommand.Create(() => new OcProfile(Name ?? "New Profile",coreTune,memTune,PowerLimitSliderValue,0,0,SelectedFanCurve?.BaseFanCurve));
+        CreateProfileCommand = ReactiveCommand.Create(() => new OcProfileViewModel(Name ?? "New Profile",coreTune,memTune,PowerLimitSliderValue,0,0,SelectedFanCurve?.BaseFanCurve));
         
     }
     
-    public ReactiveCommand<Unit, OcProfile> CreateProfileCommand { get; }
+    public ReactiveCommand<Unit, OcProfileViewModel> CreateProfileCommand { get; }
     
     
     public static void CancelButtonCommand()

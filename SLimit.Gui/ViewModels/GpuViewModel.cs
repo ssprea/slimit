@@ -5,6 +5,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using GpuSSharp.Types;
+using GpuSSharp.Types.Profiles;
 using Serilog;
 using SLimit.Contracts;
 using SLimit.Gui.Models;

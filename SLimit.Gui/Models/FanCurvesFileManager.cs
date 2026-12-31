@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using System.IO;
 using Newtonsoft.Json;
 using System.Threading.Tasks;
+using GpuSSharp.Types.Profiles;
 using Serilog;
 using SLimit.Gui.ViewModels;
 

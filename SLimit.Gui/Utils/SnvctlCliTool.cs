@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using GpuSSharp.Types.Profiles;
 using Newtonsoft.Json;
 using Serilog;
 using SLimit.Gui.Models;
