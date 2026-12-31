@@ -21,6 +21,32 @@ public partial class FanCurveEditorWindowViewModel : ViewModelBase
     {
         _selectredGpuVendor  = selectedGpuVendor;
         _currentFanCurve = fanCurve ?? new FanCurveViewModel(FanCurve.DefaultFanCurve());
+
+        if (_currentFanCurve.BaseFanCurve.CurvePoints.Count < 5)
+        {
+            var missing = 5 - _currentFanCurve.BaseFanCurve.CurvePoints.Count;
+            for (int i = 1; i <= missing; i++)
+            {
+                CurrentFanCurve?.BaseFanCurve.CurvePoints.Add(new FanCurvePoint(){Temperature=(uint)i*20, FanSpeed = (uint)i*20});
+            }
+
+            CurrentFanCurve?.BaseFanCurve.CurvePoints[4].Temperature = 100;
+            MessageBoxManager.GetMessageBoxStandard("Error!", $"Fan curve points should be exactly 5, {missing} default points have been added.",
+                ButtonEnum.Ok, Icon.Error
+            ).ShowAsync();
+        }
+        
+        if (_currentFanCurve.BaseFanCurve.CurvePoints.Count > 5)
+        {
+            var excess = _currentFanCurve.BaseFanCurve.CurvePoints.Count - 5;
+            
+            _currentFanCurve.BaseFanCurve.CurvePoints.RemoveRange(_currentFanCurve.BaseFanCurve.CurvePoints.Count-excess, excess);
+
+            CurrentFanCurve?.BaseFanCurve.CurvePoints[4].Temperature = 100;
+            MessageBoxManager.GetMessageBoxStandard("Error!", $"Fan curve points should be exactly 5, {excess} points were removed.",
+                ButtonEnum.Ok, Icon.Error
+            ).ShowAsync();
+        }
         
         SaveCurveCommand = ReactiveCommand.Create(() =>
         {

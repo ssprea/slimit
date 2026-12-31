@@ -723,6 +723,12 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         if (value is null)
             return;
 
+        if (value.BaseFanCurve.CurvePoints.Count != 5)
+        {
+            MessageBoxManager.GetMessageBoxStandard("Error!",
+                "Fan curves should have exactly 5 points. Please edit it otherwise it will not be applied.",ButtonEnum.Ok,Icon.Forbidden).ShowAsync();
+        }
+        
         UpdateFanCurveGraphSeriesValues(value);
     }
 

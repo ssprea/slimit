@@ -39,7 +39,7 @@ public string Name { get; set; } = "New Curve";
                 if (CurvePoints[i].Temperature == j)
                     GpuTempToFanSpeedMap[j] = CurvePoints[i].FanSpeed;
                 
-                GpuTempToFanSpeedMap[j] = MapGpuTempToFanPercent(CurvePoints[i].Temperature, CurvePoints[i + 1].Temperature,CurvePoints[i].FanSpeed,CurvePoints[i+1].FanSpeed,j);
+                GpuTempToFanSpeedMap[j] = MapGpuTempToFanPercent((int)CurvePoints[i].Temperature, (int)CurvePoints[i + 1].Temperature,(int)CurvePoints[i].FanSpeed,(int)CurvePoints[i+1].FanSpeed,(int)j);
             }
         }
      
@@ -54,6 +54,8 @@ public string Name { get; set; } = "New Curve";
          }
 
          var ordered = CurvePoints.OrderBy(x => x.Temperature).DistinctBy(x => x.Temperature).ToList();
+         CurvePoints[0].Temperature = 0;
+         CurvePoints[4].Temperature = 100;
          CurvePoints.Clear();
          CurvePoints.AddRange(ordered);
     }
@@ -72,9 +74,9 @@ public string Name { get; set; } = "New Curve";
     /// <param name="perc2">fan speed of curvepoint2</param>
     /// <param name="intemp">the temperature to convert into fan speed</param>
     /// <returns>fan speed % at the given intemp</returns>
-    private uint MapGpuTempToFanPercent(uint temp1, uint temp2, uint perc1, uint perc2, uint intemp)
+    private uint MapGpuTempToFanPercent(int temp1, int temp2, int perc1, int perc2, int intemp)
     {
-        return perc1 + (intemp-temp1)*(perc2-perc1)/(temp2-temp1);
+        return (uint)(perc1 + (intemp-temp1)*(perc2-perc1)/(temp2-temp1));
     }
     
     public string ToJson()
@@ -88,11 +90,6 @@ public string Name { get; set; } = "New Curve";
             new FanCurvePoint()
             {
                 Temperature = 0,
-                FanSpeed = 0
-            },
-            new FanCurvePoint()
-            {
-                Temperature = 45,
                 FanSpeed = 0
             },
             new FanCurvePoint()
