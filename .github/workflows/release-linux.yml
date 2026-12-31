@@ -10,16 +10,9 @@ on:
 permissions:
   contents: write
 
-env:
+
   
-  SLIMIT_GUI_PROJECT: SLimit.Gui/SLimit.Gui.csproj
-  SLIMIT_DAEMON_PROJECT: SLimit.Daemon/SLimit.Daemon.csproj
-  SLIMIT_CLI_PROJECT: SLimit.Cli/SLimit.Cli.csproj
-  BUILD_PACKAGES: ./packages
-  
-  GUI_APPHOST: SLimit.Gui
-  DAEMON_APPHOST: SLimit.Daemon
-  CLI_APPHOST: SLimit.Cli
+
 
 jobs:
   package:
@@ -45,7 +38,7 @@ jobs:
       
       - name: Install nfpm
         run: |
-          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
+          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.48.0
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
       
       - name: Determine version
@@ -68,20 +61,21 @@ jobs:
       
       - name: Generate checksums
         run: |
-          cd "$BUILD_PACKAGES"
+          cd ./packages
           sha256sum *.deb *.rpm > SHA256SUMS
 
       
       - name: Show packages
         run: |
-          ls -lh "$BUILD_PACKAGES"
+          pwd
+          ls -lh ./packages
 
       
       - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: slimit-linux-packages
-          path: "$BUILD_PACKAGES"
+          path: ./packages
           if-no-files-found: error
 
     
@@ -92,6 +86,45 @@ jobs:
           generate_release_notes: true
           overwrite_files: true
           files: |
-            "$BUILD_PACKAGES/*.deb"
-            "$BUILD_PACKAGES/*.rpm"
-            "$BUILD_PACKAGES/SHA256SUMS"
+            "./packages/*.deb"
+            "./packages/*.rpm"
+            "./packages/SHA256SUMS"
+
+
+      - name: Checkout APT repository
+        uses: actions/checkout@v7
+        with:
+          repository: ssprea/snvctl-apt-repo
+          ref: main
+          token: ${{ secrets.APT_REPO_ACCESS_TOKEN }}
+          path: apt-repo
+
+      
+
+            
+      - name: quanto vale la tua auto
+        run: pwd
+
+      - name: Install tools for APT repo update
+        run: |
+          sudo apt-get install -y apt-utils dpkg-dev gnupg gzip
+
+      - name: Import APT GPG key
+        run: echo -n "$GPG_SIGNING_KEY" | gpg --import
+        env:
+          GPG_SIGNING_KEY: ${{ secrets.APT_REPO_GPG_PRIVATE_KEY }}
+
+        
+      - name: Copy deb packages to APT repo
+        run: cp packages/*.deb apt-repo/ubuntu/
+
+      - name: Update and sign APT repo
+        run: |
+          cd apt-repo
+          chmod +x ./update.sh
+          ./update.sh
+          ls
+          ls ubuntu
+
+      - name: quanto vale la tua auto
+        run: pwd
